@@ -15,8 +15,9 @@ Waveshare ESP32-C5-Touch-LCD-3.5, chip rev v1.2. Everything here is hardware-ver
 - Reading logs: `python3 -m serial.tools.miniterm <port> 115200`. For scripts, use pyserial; `pio device monitor` needs a TTY.
 
 ## Entering download mode
-- **Hands-free:** once a healthy app is running, esptool `--before usb-reset` enters download mode with no buttons.
-- **Manual fallback:** hold **BOOT**, tap **RST**, release **BOOT**.
+Auto-reset depends on the running firmware:
+- **Hands-free:** on firmware that leaves USB alone, esptool `--before usb-reset` enters download mode with no buttons (flashed dozens of times this way).
+- **When it won't:** a build that hijacks **GPIO13/14** (a UART GPS — the case on upstream `develop`) kills native USB, so esptool fails with `No serial data received`. Then do it by hand: hold **BOOT**, tap **RST**, release **BOOT**.
 - **Tip:** run the board through a **powered USB hub**. Unplugging the host cable then isn't a cold boot, so the board stays up for the next flash.
 
 ## c5flash: why it exists
@@ -58,5 +59,6 @@ That triggers an `ets_flash_boot` assert and a watchdog reboot loop. The app nev
 1. **Read the console at 115200.**
    - `invalid header` / boot loop → it's the flash-mode trap. Reflash with explicit mode.
    - No output at all → check `ARDUINO_USB_CDC_ON_BOOT`, and make sure nothing claims GPIO13/14.
-2. **App logs are running but the panel is black right after a USB reset or a USB→battery switch** → press **RST**. This is a known symptom; *cause unverified* (suspected power-rail dip).
-3. Only after both of those check out, start suspecting display/SPI init.
+2. **App logs run but the panel is black (backlight on) right after a USB reset** → the **NeoPixel on GPIO27** (= I²C SDA) corrupts the bus on reset. Disabling NeoPixel (Marauder [#1665](https://github.com/justcallmekoko/ESP32Marauder/pull/1665)) fixes it. Press **RST** to clear a stuck panel in the meantime.
+3. **Panel black on a USB→battery power switch** → a *separate* symptom, cause still unverified (power-rail dip suspected; #1665 isn't confirmed to cover it). Press **RST**.
+4. Only after those check out, start suspecting display/SPI init.
